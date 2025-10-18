@@ -1,0 +1,56 @@
+{
+  "contractName": "Voting",
+  "abi": [
+    {
+      "inputs": [],
+      "stateMutability": "nonpayable",
+      "type": "constructor"
+    },
+    {
+      "inputs": [
+        { "internalType": "string", "name": "_name", "type": "string" }
+      ],
+      "name": "addCandidate",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [{ "internalType": "uint256", "name": "_candidateId", "type": "uint256" }],
+      "name": "vote",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "getWinner",
+      "outputs": [
+        { "internalType": "uint256", "name": "", "type": "uint256" },
+        { "internalType": "string", "name": "", "type": "string" },
+        { "internalType": "uint256", "name": "", "type": "uint256" }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "candidatesCount",
+      "outputs": [{ "internalType": "uint256", "name": "", "type": "uint256" }],
+      "stateMutability": "view",
+      "type": "function"
+    }
+  ],
+  "bytecode": "0x608060405234801561001057600080fd5b506040516101003803806101008339818101604052602081101561003357600080fd5b8101908080519060200190929190505050806000819055505060d68061005d6000396000f3fe608060405260043610601f5760003560e01c806307b0e9ae146024578063b3f98adc14602e575b600080fd5b602a6048565b6040518082815260200191505060405180910390f35b60346054565b005b6000548156fea2646970667358221220e19b946b946ce08c9f... (truncated)",
+  "networks": {
+    "5777": {
+      "events": {},
+      "links": {},
+      "address": "0x1234567890abcdef1234567890abcdef12345678",
+      "transactionHash": "0xabc123..."
+    }
+  },
+  "compiler": {
+    "version": "0.8.21+commit.d9974bed"
+  }
+}

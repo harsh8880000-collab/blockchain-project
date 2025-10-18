@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Fun Decentralized Voting — Demo</title>
+
+  <!-- CryptoJS for hashing -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+
+  <style>
+    :root{
+      --glass: rgba(255,255,255,0.10);
+      --card-bg: rgba(255,255,255,0.06);
+      --accent: linear-gradient(90deg,#ff8a65,#ffb74d);
+      --accent-2: linear-gradient(90deg,#7b9eff,#9bffca);
+      --glass-border: rgba(255,255,255,0.12);
+      --success: #4caf50;
+      --muted: rgba(255,255,255,0.75);
+      --shadow: 0 10px 30px rgba(2,6,23,0.5);
+      font-family: Inter, Poppins, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue";
+    }
+
+    html,body{height:100%;margin:0;background:#071029; color:#eaf6ff;}
+    body{
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:32px;
+      background: radial-gradient(1200px 800px at 10% 10%, rgba(74,144,226,0.12), transparent),
+                  radial-gradient(900px 600px at 90% 80%, rgba(255,140,90,0.06), transparent),
+                  linear-gradient(180deg,#021026 0%, #071029 100%);
+      overflow:hidden;
+    }
+
+    /* main card */
+    .wrap{
+      width:100%;
+      max-width:1100px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.02));
+      border-radius:18px;
+      padding:22px;
+      box-shadow:var(--shadow);
+      border:1px solid rgba(255,255,255,0.04);
+      position:relative;
+      overflow:hidden;
+      backdrop-filter: blur(6px) saturate(120%);
+    }
+
+    header{
+      display:flex;
+      gap:16px;
+      align-items:center;
+      justify-content:space-between;
+      margin-bottom:18px;
+    }
+
+    .title {
+      display:flex;
+      gap:12px;
+      align-items:center;
+    }
+    .logo{
+      width:56px;height:56px;border-radius:12px;
+      background:linear-gradient(135deg,#7b9eff,#9bffca);
+      display:grid;place-items:center;font-weight:700;color:#012;
+      box-shadow:0 6px 18px rgba(123,158,255,0.18);
+    }
+    .title h1{font-size:20px;margin:0}
+    .title p{margin:0;color:var(--muted);font-size:13px}
+
+    .controls{display:flex;gap:8px;align-items:center;}
+    .btn{
+      background:linear-gradient(90deg,#30cfd0,#330867);
+      padding:8px 12px;border-radius:10px;border:none;color:white;cursor:pointer;font-weight:600;
+      box-shadow:0 6px 12px rgba(51,8,103,0.2);
+    }
+    .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted);box-shadow:none}
+
+    /* layout */
+    .grid{
+      display:grid;
+      grid-template-columns: 1fr 380px;
+      gap:18px;
+      align-items:start;
+    }
+
+    /* Candidate cards */
+    .candidates{
+      display:grid;
+      grid-template-columns: repeat(auto-fit,minmax(220px,1fr));
+      gap:14px;
+    }
+    .card{
+      background:var(--card-bg);
+      border-radius:12px;padding:14px;border:1px solid var(--glass-border);
+      transition:transform .18s ease, box-shadow .18s ease; cursor:default;
+    }
+    .card:hover{transform:translateY(-6px); box-shadow: 0 18px 40px rgba(5,10,20,0.45);}
+    .avatar{width:52px;height:52px;border-radius:12px;display:inline-grid;place-items:center;font-weight:700;color:#012;margin-right:12px}
+    .row{display:flex;align-items:center}
+    .name{font-size:16px;font-weight:700}
+    .muted{color:var(--muted);font-size:13px}
+
+    .vote-btn{
+      margin-top:12px;padding:10px 12px;border-radius:10px;border:none;cursor:pointer;font-weight:700;
+      background:linear-gradient(90deg,#ff8a65,#ffb74d);
+      color:#051018;
+      transition:transform .15s ease;
+    }
+    .vote-btn:active{transform:scale(.98)}
+
+    .progress-wrap{margin-top:12px}
+    .progress{
+      height:10px;background:rgba(0,0,0,0.18);border-radius:10px;overflow:hidden;
+      border:1px solid rgba(255,255,255,0.03)
+    }
+    .progress > i{
+      display:block;height:100%;width:0%;background:linear-gradient(90deg,#7b9eff,#9bffca);border-radius:10px;
+      transition:width .6s cubic-bezier(.2,.9,.3,1);
+    }
+
+    /* right column */
+    .side{
+      background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border-radius:12px;padding:14px;border:1px solid rgba(255,255,255,0.04);
+    }
+    .ledger{height:300px;overflow:auto;padding:8px;border-radius:8px;background:rgba(0,0,0,0.03);border:1px dashed rgba(255,255,255,0.02)}
+    .log{padding:10px;margin:8px 0;border-radius:8px;background:linear-gradient(90deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));font-size:13px}
+    .mini{font-size:13px;color:var(--muted)}
+    .winner{
+      margin-top:12px;padding:12px;border-radius:10px;background:linear-gradient(90deg,#ffe08222,#a7ffeb22);border:1px solid rgba(255,255,255,0.04);
+      display:flex;justify-content:space-between;align-items:center;
+    }
+
+    /* blockchain lane */
+    .chain{
+      height:80px;margin-top:14px;border-radius:12px;padding:12px;background:linear-gradient(90deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      display:flex;align-items:center;gap:10px;overflow:hidden;
+    }
+    .node{
+      min-width:80px;padding:8px;border-radius:10px;background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+      display:flex;flex-direction:column;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,0.03);
+      transform:translateY(0); transition:transform .6s ease;
+    }
+
+    /* little confetti canvas */
+    #confettiCanvas{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:3}
+
+    footer{margin-top:18px;color:var(--muted);font-size:13px;text-align:center}
+    @media (max-width:980px){ .grid{grid-template-columns:1fr} .side{order:2} }
+  </style>
+</head>
+<body>
+  <div class="wrap" id="app">
+    <canvas id="confettiCanvas"></canvas>
+
+    <header>
+      <div class="title">
+        <div class="logo">DV</div>
+        <div>
+          <h1>Decentralized Voting — Demo</h1>
+          <p>Beautiful interactive frontend. One browser = one vote (demo mode).</p>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button class="btn ghost" id="showLedgerBtn">Show Ledger</button>
+        <button class="btn" id="resetBtn">Reset (admin)</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- left: candidates -->
+      <div>
+        <h3 style="margin:8px 0 12px 0">Cast your vote</h3>
+
+        <div class="candidates" id="candidates"></div>
+
+        <div style="margin-top:16px">
+          <div class="mini">Top contender</div>
+          <div class="winner" id="winnerCard">
+            <div>
+              <div id="winnerName" style="font-weight:800">—</div>
+              <div class="mini" id="winnerVotes">— votes</div>
+            </div>
+            <div class="mini">🏆</div>
+          </div>
+
+          <div class="chain" id="chainLane" title="Animated blockchain lane">
+            <!-- nodes created by JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- right: ledger -->
+      <aside class="side">
+        <h4 style="margin:0 0 8px 0">Blockchain Ledger</h4>
+        <div class="ledger" id="ledgerLog"></div>
+
+        <div style="margin-top:8px">
+          <div class="mini">Recent votes</div>
+          <div id="recentVotes" style="margin-top:6px"></div>
+        </div>
+
+        <div style="margin-top:12px">
+          <div class="mini">Total blocks</div>
+          <div id="blockCount" style="font-weight:800;margin-top:6px">0</div>
+        </div>
+      </aside>
+    </div>
+
+    <footer>Made for fun — integrate Web3 later to connect to your Voting.sol contract.</footer>
+  </div>
+
+  <audio id="pop" src="data:audio/mp3;base64,//uQxAAAAAAAAAAAAAAAAAAAA..." preload="auto"></audio>
+
+  <script>
+  /*********************************************
+   * Fun Decentralized Voting — Frontend Demo
+   * - Interactive candidate cards
+   * - LocalStorage to persist votes
+   * - Simulated blockchain ledger with hashes
+   * - Confetti on vote
+   *********************************************/
+
+  // ---------- Demo data: candidates ----------
+  const DEFAULT_CANDIDATES = [
+    { id: 1, name: "Alice", color: "#ff8a65" },
+    { id: 2, name: "Bob", color: "#7b9eff" },
+    { id: 3, name: "Charlie", color: "#9bffca" }
+  ];
+
+  // ---------- Storage keys ----------
+  const STORAGE = {
+    LEDGER: "dv_ledgers_v1",
+    VOTES: "dv_votes_v1",
+    COUNT: "dv_votercount_v1"
+  };
+
+  // ---------- Simple Block + Blockchain classes ----------
+  class Block {
+    constructor(index, voter, candidate, previousHash='0') {
+      this.index = index;
+      this.voter = voter;
+      this.candidate = candidate;
+      this.timestamp = new Date().toISOString();
+      this.previousHash = previousHash;
+      this.hash = this.calculateHash();
+    }
+    calculateHash() {
+      return CryptoJS.SHA256(this.index + this.voter + this.candidate + this.timestamp + this.previousHash).toString();
+    }
+  }
+
+  class Blockchain {
+    constructor(chain = []) {
+      this.chain = chain.length ? chain : [this.createGenesis()];
+    }
+    createGenesis() { return new Block(0, "system", "genesis", "0"); }
+    latest() { return this.chain[this.chain.length - 1]; }
+    addBlock(block) {
+      block.previousHash = this.latest().hash;
+      block.hash = block.calculateHash();
+      this.chain.push(block);
+    }
+    toJSON(){ return JSON.stringify(this.chain); }
+  }
+
+  // ---------- State ----------
+  let candidates = [];
+  let ledger = null; // Blockchain instance
+  let votes = {}; // address->candidateId (simulated by browser)
+  let voterCount = 0;
+
+  // ---------- Helpers ----------
+  function saveState() {
+    localStorage.setItem(STORAGE.LEDGER, ledger ? ledger.toJSON() : '');
+    localStorage.setItem(STORAGE.VOTES, JSON.stringify(votes));
+    localStorage.setItem(STORAGE.COUNT, String(voterCount));
+  }
+  function loadState(){
+    const rawChain = localStorage.getItem(STORAGE.LEDGER);
+    const rawVotes = localStorage.getItem(STORAGE.VOTES);
+    const rawCount = localStorage.getItem(STORAGE.COUNT);
+
+    candidates = JSON.parse(localStorage.getItem("dv_candidates")) || DEFAULT_CANDIDATES;
+    if(rawChain){
+      try {
+        const parsed = JSON.parse(rawChain);
+        const chainObjs = parsed.map(b => Object.assign(new Block(), b));
+        ledger = new Blockchain(chainObjs);
+      } catch (e) {
+        ledger = new Blockchain();
+      }
+    } else ledger = new Blockchain();
+
+    votes = rawVotes ? JSON.parse(rawVotes) : {};
+    voterCount = rawCount ? Number(rawCount) : 0;
+  }
+
+  // ---------- UI builders ----------
+  const candWrap = document.getElementById('candidates');
+  const ledgerLog = document.getElementById('ledgerLog');
+  const recentVotes = document.getElementById('recentVotes');
+  const blockCount = document.getElementById('blockCount');
+  const winnerNameEl = document.getElementById('winnerName');
+  const winnerVotesEl = document.getElementById('winnerVotes');
+  const chainLane = document.getElementById('chainLane');
+
+  function renderCandidates(){
+    candWrap.innerHTML = '';
+    const totalVotes = Object.values(votes).length;
+    const counts = {};
+    candidates.forEach(c => counts[c.id] = 0);
+    Object.values(votes).forEach(id => { if(counts[id] !== undefined) counts[id]++; });
+
+    candidates.forEach(c => {
+      const card = document.createElement('div'); card.className='card';
+      const row = document.createElement('div'); row.className='row';
+      const avatar = document.createElement('div'); avatar.className='avatar'; avatar.style.background = c.color; avatar.innerHTML = c.name[0];
+      const meta = document.createElement('div'); meta.style.flex='1';
+      const nm = document.createElement('div'); nm.className='name'; nm.textContent = c.name;
+      const sub = document.createElement('div'); sub.className='muted'; sub.textContent = `${counts[c.id] || 0} votes`;
+      meta.appendChild(nm); meta.appendChild(sub);
+      row.appendChild(avatar); row.appendChild(meta);
+      card.appendChild(row);
+
+      const progressWrap = document.createElement('div'); progressWrap.className='progress-wrap';
+      const progress = document.createElement('div'); progress.className='progress';
+      const bar = document.createElement('i'); bar.style.background = `linear-gradient(90deg, ${c.color}, #ffffff22)`;
+      // progress width
+      const pct = totalVotes === 0 ? 0 : Math.round((counts[c.id] / totalVotes) * 100);
+      setTimeout(()=> bar.style.width = pct + '%', 60);
+      progress.appendChild(bar); progressWrap.appendChild(progress); card.appendChild(progressWrap);
+
+      const btn = document.createElement('button'); btn.className='vote-btn'; btn.textContent = (hasVoted()) ? "Vote" : "Vote";
+      // disable if this browser already voted
+      if(hasVoted()) {
+        btn.disabled = true; btn.style.opacity = 0.6; btn.textContent = "Already voted";
+      } else {
+        btn.addEventListener('click', ()=> handleVote(c));
+      }
+      card.appendChild(btn);
+      candWrap.appendChild(card);
+    });
+    updateWinner();
+  }
+
+  function renderLedger(){
+    ledgerLog.innerHTML = '';
+    ledger.chain.slice().reverse().forEach(b=>{
+      const el = document.createElement('div'); el.className='log';
+      el.innerHTML = `<strong>#${b.index}</strong> — <span class="mini">${new Date(b.timestamp).toLocaleString()}</span><br>
+                      <b>${b.candidate}</b> ← ${b.voter} <div class="mini" style="margin-top:6px">hash:${b.hash.slice(0,22)}...</div>`;
+      ledgerLog.appendChild(el);
+    });
+    blockCount.textContent = String(ledger.chain.length);
+    renderRecent();
+    animateChain();
+  }
+
+  function renderRecent(){
+    recentVotes.innerHTML = '';
+    const recent = ledger.chain.slice(-5).reverse().filter(b => b.index > 0);
+    if(recent.length===0){ recentVotes.innerHTML = '<div class="mini">No votes yet</div>'; return; }
+    recent.forEach(b => {
+      const d = document.createElement('div'); d.className='mini'; d.style.marginBottom='6px';
+      d.textContent = `${b.voter} → ${b.candidate} • ${new Date(b.timestamp).toLocaleTimeString()}`;
+      recentVotes.appendChild(d);
+    });
+  }
+
+  function updateWinner(){
+    const counts = {};
+    candidates.forEach(c=> counts[c.id]=0);
+    Object.values(votes).forEach(id => { if(counts[id] !== undefined) counts[id]++; });
+    let winnerId = 0, max = -1;
+    for(const id in counts){
+      if(counts[id] > max){ max = counts[id]; winnerId = Number(id); }
+    }
+    if(max <= 0){ winnerNameEl.textContent = '—'; winnerVotesEl.textContent = '— votes'; return; }
+    const w = candidates.find(c=>c.id===winnerId);
+    winnerNameEl.textContent = w ? w.name : '—';
+    winnerVotesEl.textContent = `${max} votes`;
+  }
+
+  // ---------- interactions ----------
+  function hasVoted(){ return Object.keys(votes).length > 0; /* one vote per browser */ }
+  function handleVote(candidate){
+    // create "voter id" simulated
+    voterCount++;
+    const voterId = 'Voter' + (Date.now().toString(36).slice(-5)) + '-' + voterCount;
+    // create block
+    const newBlock = new Block(ledger.chain.length, voterId, candidate.name, ledger.latest().hash);
+    ledger.addBlock(newBlock);
+    // store vote
+    votes[voterId] = candidate.id; // note: simulated mapping (browser-local)
+    playConfetti();
+    playSound();
+    // persist
+    saveState();
+    // update UI
+    renderLedger(); renderCandidates();
+    flashMessage(`${candidate.name} — Thank you for voting!`);
+  }
+
+  // ---------- admin reset ----------
+  document.getElementById('resetBtn').addEventListener('click', ()=>{
+    const pass = prompt('Type RESET to clear ledger & votes (admin only):');
+    if(pass === 'RESET'){
+      ledger = new Blockchain();
+      votes = {};
+      voterCount = 0;
+      saveState();
+      renderLedger(); renderCandidates();
+      flashMessage('Ledger & votes cleared by admin.');
+    } else {
+      flashMessage('Reset cancelled.');
+    }
+  });
+
+  document.getElementById('showLedgerBtn').addEventListener('click', ()=>{
+    ledgerLog.scrollIntoView({behavior:'smooth'});
+    flashMessage('Ledger shown below.');
+  });
+
+  // ---------- tiny helpers ----------
+  function flashMessage(txt){
+    const el = document.createElement('div');
+    el.style.position='fixed'; el.style.right='22px'; el.style.bottom='22px';
+    el.style.background='linear-gradient(90deg,#7b9eff,#9bffca)'; el.style.color='#032';
+    el.style.padding='10px 14px'; el.style.borderRadius='10px'; el.style.fontWeight=700;
+    el.style.boxShadow='0 12px 30px rgba(0,0,0,0.4)'; el.style.zIndex=9999;
+    el.textContent = txt;
+    document.body.appendChild(el);
+    setTimeout(()=> el.style.opacity='0', 1400);
+    setTimeout(()=> el.remove(), 2200);
+  }
+
+  // ---------- animated blockchain lane ----------
+  function animateChain(){
+    chainLane.innerHTML = '';
+    const count = Math.min(6, ledger.chain.length);
+    for(let i=0;i<count;i++){
+      const node = document.createElement('div'); node.className='node';
+      const idx = ledger.chain.length - count + i;
+      const b = ledger.chain[idx];
+      node.innerHTML = `<div style="font-weight:800">${b.index}</div><div class="mini">${b.candidate}</div>`;
+      node.style.transform = `translateY(${Math.sin(Date.now()/800 + i) * 6}px)`;
+      chainLane.appendChild(node);
+    }
+  }
+
+  // ---------- confetti (lightweight) ----------
+  const confettiCanvas = document.getElementById('confettiCanvas');
+  const ctx = confettiCanvas.getContext && confettiCanvas.getContext('2d');
+  let confettiPieces = [];
+
+  function resizeCanvas(){
+    confettiCanvas.width = document.getElementById('app').offsetWidth;
+    confettiCanvas.height = document.getElementById('app').offsetHeight;
+  }
+  window.addEventListener('resize', resizeCanvas);
+
+  function spawnConfetti(){
+    confettiPieces = [];
+    for(let i=0;i<90;i++){
+      confettiPieces.push({
+        x: Math.random()*confettiCanvas.width,
+        y: Math.random()*confettiCanvas.height/2,
+        r: 6 + Math.random()*8,
+        vx: -2 + Math.random()*4,
+        vy: 2 + Math.random()*6,
+        c: ['#ff8a65','#ffb74d','#7b9eff','#9bffca','#ffe082'][Math.floor(Math.random()*5)]
+      });
+    }
+    requestAnimationFrame(confettiLoop);
+  }
+
+  function confettiLoop(){
+    if(!ctx) return;
+    ctx.clearRect(0,0,confettiCanvas.width, confettiCanvas.height);
+    confettiPieces.forEach(p=>{
+      p.x += p.vx; p.y += p.vy; p.vy += 0.12;
+      ctx.fillStyle = p.c;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y, p.r, p.r*0.6, Math.PI*0.2, 0, Math.PI*2);
+      ctx.fill();
+    });
+    confettiPieces = confettiPieces.filter(p => p.y < confettiCanvas.height + 50);
+    if(confettiPieces.length) requestAnimationFrame(confettiLoop);
+  }
+
+  function playConfetti(){ spawnConfetti(); }
+  function playSound(){
+    try { const audio = document.getElementById('pop'); audio && audio.play().catch(()=>{}); } catch(e){}
+  }
+
+  // ---------- init ----------
+  function init(){
+    resizeCanvas();
+    loadState();
+    // ensure candidates in storage
+    if(!localStorage.getItem("dv_candidates")) localStorage.setItem("dv_candidates", JSON.stringify(DEFAULT_CANDIDATES));
+    candidates = JSON.parse(localStorage.getItem("dv_candidates"));
+    renderCandidates(); renderLedger();
+    // small periodic animation tick for chain
+    setInterval(animateChain, 600);
+  }
+
+  // kick off
+  init();
+
+  // expose some helpers for developer console
+  window._dv = { ledger, votes, reset: ()=>{ localStorage.clear(); location.reload(); } };
+  </script>
+</body>
+</html>
